@@ -1,5 +1,5 @@
 diff --git a/packages/router/__tests__/router.test.ts b/packages/router/__tests__/router.test.ts
-index e530ad4..88ec7a0 100644
+index 46c268d63..22dc129b0 100644
 --- a/packages/router/__tests__/router.test.ts
 +++ b/packages/router/__tests__/router.test.ts
 @@ -24,10 +24,12 @@ async function route(env: Env, path: string): Promise<string> {
@@ -16,7 +16,7 @@ index e530ad4..88ec7a0 100644
      expect(await route(env, '/blueprint-screenshot')).toBe('backend');
      expect(await route(env, '/blueprint-screenshot/abc')).toBe('backend');
    });
-@@ -110,10 +112,12 @@ describe('router email', () => {
+@@ -233,10 +235,12 @@ describe('router email', () => {
  describe('wrangler.jsonc contract', () => {
    const config = parse(wranglerConfigText);
  
@@ -31,7 +31,7 @@ index e530ad4..88ec7a0 100644
      expect(first).toContain('/blueprint-screenshot/*');
      expect(first).toContain('/gatekeeper/*');
 diff --git a/packages/router/cloudflare.config.ts b/packages/router/cloudflare.config.ts
-index f206acf..341c5df 100644
+index f206acfe1..341c5df15 100644
 --- a/packages/router/cloudflare.config.ts
 +++ b/packages/router/cloudflare.config.ts
 @@ -7,13 +7,16 @@ export default defineGadgetsWorker({
@@ -54,19 +54,19 @@ index f206acf..341c5df 100644
        "/blueprint-screenshot/*",
        "/gatekeeper/*",
 diff --git a/packages/router/src/index.ts b/packages/router/src/index.ts
-index 9a80894..5dca7c6 100644
+index 6792550a9..f2d020e8c 100644
 --- a/packages/router/src/index.ts
 +++ b/packages/router/src/index.ts
-@@ -35,6 +35,7 @@ export default {
+@@ -87,6 +87,7 @@ export default {
      }
  
      if (url.pathname === "/api" || url.pathname.startsWith("/api/") ||
 +        url.pathname === "/vector-store" || url.pathname.startsWith("/vector-store/") ||
          url.pathname === "/blueprint-screenshot" ||
          url.pathname.startsWith("/blueprint-screenshot/")) {
-       return env.WORKSHOP_BACKEND.fetch(req);
+       return forwardToBackend(req, env);
 diff --git a/packages/router/wrangler.jsonc b/packages/router/wrangler.jsonc
-index 4b67902..585fee4 100644
+index 3933356c3..44cc4f8f1 100644
 --- a/packages/router/wrangler.jsonc
 +++ b/packages/router/wrangler.jsonc
 @@ -23,6 +23,8 @@
@@ -80,7 +80,7 @@ index 4b67902..585fee4 100644
        "/gatekeeper/*"
 diff --git a/packages/workshop-backend/src/booking-admin-proxy.ts b/packages/workshop-backend/src/booking-admin-proxy.ts
 new file mode 100644
-index 0000000..8cfacf4
+index 000000000..8cfacf42e
 --- /dev/null
 +++ b/packages/workshop-backend/src/booking-admin-proxy.ts
 @@ -0,0 +1,31 @@
@@ -117,7 +117,7 @@ index 0000000..8cfacf4
 +}
 diff --git a/packages/workshop-backend/src/deployment-admin.ts b/packages/workshop-backend/src/deployment-admin.ts
 new file mode 100644
-index 0000000..653f351
+index 000000000..653f35108
 --- /dev/null
 +++ b/packages/workshop-backend/src/deployment-admin.ts
 @@ -0,0 +1,27 @@
@@ -149,10 +149,10 @@ index 0000000..653f351
 +  return typeof payload?.email === "string" && isDeploymentAdmin(payload.email, env);
 +}
 diff --git a/packages/workshop-backend/src/env.d.ts b/packages/workshop-backend/src/env.d.ts
-index ed6191d..6783feb 100644
+index 2e9a26e35..13cd29440 100644
 --- a/packages/workshop-backend/src/env.d.ts
 +++ b/packages/workshop-backend/src/env.d.ts
-@@ -58,6 +58,13 @@ declare global {
+@@ -89,6 +89,13 @@ declare global {
        // weakening it to optional in a merged augmentation. Self-hosted deployments may omit the
        // binding, so use sites read it as `BrowserRun | undefined` and null-check.
  
@@ -167,10 +167,10 @@ index ed6191d..6783feb 100644
        // Optional features: sign-in via authentication gatekeepers + AI Gateway billing (free-tier
        // limits / top-up). All OFF by default; existing password / Cloudflare Access deployments are
 diff --git a/packages/workshop-backend/src/server.ts b/packages/workshop-backend/src/server.ts
-index 972feda..11d0b2b 100644
+index 4371606b5..293a75594 100644
 --- a/packages/workshop-backend/src/server.ts
 +++ b/packages/workshop-backend/src/server.ts
-@@ -27,7 +27,10 @@ import { ExternalMessageGateway } from "./external-message-gateway";
+@@ -29,7 +29,10 @@ import { AdminAuditDurableObject } from "./admin-audit.js";
  import { RpcStub as NativeRpcStub } from "cloudflare:workers";
  import { recordAnalytics } from "./analytics";
  import { handleClientErrorRequest } from "./client-errors.js";
@@ -181,7 +181,7 @@ index 972feda..11d0b2b 100644
  import { resolveUiFeatureFlags } from "./feature-flags";
  import { serveSiteLogo, SITE_LOGO_PATH } from "./site-logo.js";
  import { createWorkshopLogger } from "./observability";
-@@ -930,6 +933,14 @@ export default {
+@@ -1056,6 +1059,14 @@ export default {
        }, expectedUserDoId);
      }
  
@@ -196,7 +196,7 @@ index 972feda..11d0b2b 100644
      if (url.pathname === "/api") {
        // Make sure the bundled blueprints are installed. The AdminSettings DO doesn't wake
        // merely because someone deployed, so the install needs a trigger; hanging it off API
-@@ -957,7 +968,7 @@ export default {
+@@ -1083,7 +1094,7 @@ export default {
        let accessSession: { payload: JWTPayload; jwt: string } | undefined;
  
        if (env.CF_ACCESS_AUD) {
@@ -207,7 +207,7 @@ index 972feda..11d0b2b 100644
  
 diff --git a/packages/workshop-backend/src/vector-store-proxy.ts b/packages/workshop-backend/src/vector-store-proxy.ts
 new file mode 100644
-index 0000000..dd0f0cb
+index 000000000..dd0f0cb71
 --- /dev/null
 +++ b/packages/workshop-backend/src/vector-store-proxy.ts
 @@ -0,0 +1,16 @@
@@ -228,20 +228,20 @@ index 0000000..dd0f0cb
 +  return env.S3V_EXPLORER.fetch(new Request(downstreamUrl, req));
 +}
 diff --git a/packages/workshop-frontend/src/AdminPage.tsx b/packages/workshop-frontend/src/AdminPage.tsx
-index 07abee6..9636bc4 100644
+index 5310d917f..5ef9929c5 100644
 --- a/packages/workshop-frontend/src/AdminPage.tsx
 +++ b/packages/workshop-frontend/src/AdminPage.tsx
-@@ -10,6 +10,8 @@ import SiteLogo from './components/SiteLogo'
- import { useDocumentTitle } from './useDocumentTitle'
- import AdminFormatsPanel from './components/format/AdminFormatsPanel'
- import { AdminModelsPanel } from './features/ai-models/AdminModelsPanel'
+@@ -19,6 +19,8 @@ import { probeRouterTag } from './features/deployment-updates/probeRouterTag'
+ import { RestrictedWebFetchCard } from './features/web-fetch/RestrictedWebFetchCard'
+ import { isAdminTab, resolveAdminTab } from './adminTab'
+ import { logRpcFailure } from './rpcErrors'
 +import BookingAdminPanel from './components/BookingAdminPanel'
 +import VectorStoreAdminPanel from './components/VectorStoreAdminPanel'
  
  // Preset accent colors offered in the Theme section ('' = default brand).
  const ACCENT_PRESETS: { label: string; value: string }[] = [
-@@ -430,6 +432,8 @@ export default function AdminPage() {
-         onValueChange={setActiveTab}
+@@ -507,6 +509,8 @@ export default function AdminPage() {
+         onValueChange={handleTabChange}
          tabs={[
            { value: 'general', label: 'General' },
 +          { value: 'booking', label: 'Booking Operations' },
@@ -249,7 +249,7 @@ index 07abee6..9636bc4 100644
            { value: 'gatekeepers', label: 'Gatekeepers' },
            { value: 'formats', label: 'Formats' },
            { value: 'models', label: 'Models' },
-@@ -459,6 +463,12 @@ export default function AdminPage() {
+@@ -569,6 +573,12 @@ export default function AdminPage() {
          />
        )}
  
@@ -262,9 +262,20 @@ index 07abee6..9636bc4 100644
        {/* Sign-ups and user search */}
        {activeTab === 'access' && (
          <>
+diff --git a/packages/workshop-frontend/src/adminTab.ts b/packages/workshop-frontend/src/adminTab.ts
+index 2e025dcb5..e9fe58cca 100644
+--- a/packages/workshop-frontend/src/adminTab.ts
++++ b/packages/workshop-frontend/src/adminTab.ts
+@@ -1,5 +1,5 @@
+ /** The admin page's tabs, in display order. */
+-export const ADMIN_TABS = ['general', 'gatekeepers', 'formats', 'models', 'access', 'audit', 'updates'] as const
++export const ADMIN_TABS = ['general', 'booking', 'vectors', 'gatekeepers', 'formats', 'models', 'access', 'audit', 'updates'] as const
+ 
+ /** One of the admin page's tabs, as named in the URL's `tab` search parameter. */
+ export type AdminTab = (typeof ADMIN_TABS)[number]
 diff --git a/packages/workshop-frontend/src/components/BookingAdminPanel.tsx b/packages/workshop-frontend/src/components/BookingAdminPanel.tsx
 new file mode 100644
-index 0000000..5ca6858
+index 000000000..5ca685881
 --- /dev/null
 +++ b/packages/workshop-frontend/src/components/BookingAdminPanel.tsx
 @@ -0,0 +1,55 @@
@@ -325,7 +336,7 @@ index 0000000..5ca6858
 +}
 diff --git a/packages/workshop-frontend/src/components/VectorStoreAdminPanel.tsx b/packages/workshop-frontend/src/components/VectorStoreAdminPanel.tsx
 new file mode 100644
-index 0000000..fcd38e4
+index 000000000..fcd38e4e6
 --- /dev/null
 +++ b/packages/workshop-frontend/src/components/VectorStoreAdminPanel.tsx
 @@ -0,0 +1,128 @@
@@ -458,10 +469,10 @@ index 0000000..fcd38e4
 +  </div>
 +}
 diff --git a/scripts/release/testdata/golden-manifest.json b/scripts/release/testdata/golden-manifest.json
-index c0cbfd6..c25c2ba 100644
+index b4ca521f5..1df9e1c2c 100644
 --- a/scripts/release/testdata/golden-manifest.json
 +++ b/scripts/release/testdata/golden-manifest.json
-@@ -1206,6 +1206,8 @@
+@@ -1422,6 +1422,8 @@
          "run_worker_first": [
            "/api",
            "/api/*",

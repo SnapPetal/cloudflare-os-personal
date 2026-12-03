@@ -23,6 +23,10 @@ test("personal Cloudflare OS patches are applied before build and deploy", async
   assert.match(admin, /VectorStoreAdminPanel/);
   assert.match(admin, /BookingAdminPanel/);
 
+  const adminTab = await source("cloudflare-os/packages/workshop-frontend/src/adminTab.ts");
+  assert.match(adminTab, /'booking'/);
+  assert.match(adminTab, /'vectors'/);
+
   const golden = await source("cloudflare-os/scripts/release/testdata/golden-manifest.json");
   assert.match(golden, /\/vector-store\/\*/);
 });
