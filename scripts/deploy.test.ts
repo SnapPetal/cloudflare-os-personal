@@ -13,6 +13,7 @@ import {
   deployWorkersThenRetire,
   familyQuestDeployMode,
   generateConfigs,
+  insertDeploymentLogEntry,
   nextWorkerDomainPage,
   retireWorkers,
   RETIRED_WORKERS,
@@ -155,6 +156,10 @@ test("rejects destructive or malformed deployment values", () => {
 
   assert.throws(
     () => validateConfig(variant((c) => { c.access.audience = " access-audience "; })), /audience/i);
+
+  assert.throws(
+    () => validateConfig(variant((c) => { c.familyQuest = { accessAudience: " padded " }; })),
+    /Family Quest Access audience/i);
 
   assert.throws(
     () => validateConfig(variant((c) => { c.access.admins = ["bad-address"]; })), /email/i);
@@ -677,6 +682,11 @@ test("records each deployed Worker and version, and the commits behind them", ()
   assert.match(entry, /^## 2026-09-26 23:47 UTC$/m);
   // Appended whole, so the next entry starts on its own line.
   assert.ok(entry.endsWith("\n\n"));
+
+  const existing = "# Deployments\n\nIntro.\n\n## 2026-09-26 23:00 UTC\n\nOld.\n\n## Rollback boundaries\n\nNotes.\n";
+  const updated = insertDeploymentLogEntry(existing, entry);
+  assert.ok(updated.indexOf("## 2026-09-26 23:47 UTC") < updated.indexOf("## 2026-09-26 23:00 UTC"));
+  assert.ok(updated.indexOf("## 2026-09-26 23:00 UTC") < updated.indexOf("## Rollback boundaries"));
 });
 
 test("deployment.jsonc owns workers_dev, invocation logs, traces, and the compatibility date", async () => {
@@ -734,8 +744,8 @@ test("deployment.jsonc owns workers_dev, invocation logs, traces, and the compat
     { pattern: "quest.thonbecker.biz", custom_domain: true },
   ]);
   assert.equal(generated.familyQuest.vars?.AI_MODEL, "@cf/meta/llama-3.3-70b-instruct-fp8-fast");
-  assert.equal(generated.familyQuest.vars?.ACCESS_AUD, undefined);
-  assert.equal(generated.familyQuest.vars?.ACCESS_TEAM_DOMAIN, undefined);
+  assert.equal(generated.familyQuest.vars?.ACCESS_AUD, deployment.familyQuest?.accessAudience);
+  assert.equal(generated.familyQuest.vars?.ACCESS_TEAM_DOMAIN, deployment.access.issuer);
   assert.equal(generated.workshop.vars?.CF_ACCESS_AUD, deployment.access.audience);
   assert.equal(deployment.workers.familyQuest.name, "thonbecker-family-quest");
 

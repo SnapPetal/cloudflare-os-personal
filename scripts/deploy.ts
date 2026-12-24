@@ -311,6 +311,12 @@ export function validateConfig(config: DeploymentConfig): DeploymentConfig {
   if (!config.access.audience.trim() || config.access.audience !== config.access.audience.trim()) {
     throw new Error("Cloudflare Access audience must not be blank or padded with whitespace.");
   }
+  const familyQuestAudience = config.familyQuest?.accessAudience;
+  if (familyQuestAudience !== undefined && familyQuestAudience !== null &&
+      (typeof familyQuestAudience !== "string" || !familyQuestAudience.trim() ||
+       familyQuestAudience !== familyQuestAudience.trim())) {
+    throw new Error("Family Quest Access audience must be null or a non-padded string.");
+  }
   if (!Array.isArray(config.access.admins) ||
       !config.access.admins.every((email) =>
         typeof email === "string" && /^[^@\s]+@[^@\s]+$/.test(email))) {
@@ -646,6 +652,12 @@ export function generateConfigs(config: DeploymentConfig, bases: BaseConfigs): G
     AI_MODEL_FALLBACK: "@cf/meta/llama-3.1-8b-instruct-fast",
     TTS_MODEL: "@cf/myshell-ai/melotts",
     EMBED_MODEL: "@cf/baai/bge-small-en-v1.5",
+    ...(config.familyQuest?.accessAudience
+      ? {
+          ACCESS_TEAM_DOMAIN: config.access.issuer.replace(/\/$/, ""),
+          ACCESS_AUD: config.familyQuest.accessAudience,
+        }
+      : {}),
   };
 
   return {
@@ -858,6 +870,18 @@ log. Every deployment lands here eventually; a gap means a deploy is not yet wri
 it did not happen.
 `;
 
+/** Insert a deployment log entry newest-first, right before the first `## ` section. */
+export function insertDeploymentLogEntry(existing: string, entry: string): string {
+  const normalizedEntry = `${entry.trimEnd()}\n`;
+  const headingMatch = /^## /m.exec(existing);
+  if (!headingMatch) {
+    return `${existing.trimEnd()}\n\n${normalizedEntry}`;
+  }
+  const before = existing.slice(0, headingMatch.index).trimEnd();
+  const after = existing.slice(headingMatch.index);
+  return `${before}\n\n${normalizedEntry}\n${after}`;
+}
+
 async function appendDeploymentLog(versions: Array<[string, string]>): Promise<void> {
   const [head, submodule] = await Promise.all([
     gitOutput(["rev-parse", "HEAD"]),
@@ -872,7 +896,7 @@ async function appendDeploymentLog(versions: Array<[string, string]>): Promise<v
     versions,
   });
   await mkdir(dirname(path), { recursive: true });
-  await writeFile(path, `${existing.trimEnd()}\n\n${entry}`);
+  await writeFile(path, insertDeploymentLogEntry(existing, entry));
   console.log(`\nRecorded this deployment in ${relative(root, path)}.`);
 }
 
@@ -1349,11 +1373,13 @@ async function main(): Promise<void> {
         // A dry run reports no versions, and an entry with holes in it is worse than none.
         if (!check && deployed.length > 0) await appendDeploymentLog(deployed);
       },
-      retire: () => retireWorkers({
-        retired: RETIRED_WORKERS,
-        active: activeWorkers,
-        client: cloudflareRetirementClient(config.accountId),
-      }),
+      retire: () => mode === "only-family-quest"
+        ? Promise.resolve([])
+        : retireWorkers({
+            retired: RETIRED_WORKERS,
+            active: activeWorkers,
+            client: cloudflareRetirementClient(config.accountId),
+          }),
     });
   } finally {
     await Promise.all(Object.values(generatedPaths).map((path) => rm(path, { force: true })));

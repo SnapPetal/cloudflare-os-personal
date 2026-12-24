@@ -134,6 +134,18 @@ describe("quest table", () => {
       close();
     }
   });
+
+  it("does not burn daily AI cap when indexing the library without a Vectorize binding", async () => {
+    const { env, raw, close } = questTable();
+    try {
+      const response = await handle(post("/library/index", ""), env);
+      expect(response.status).toBe(400);
+      expect(await response.text()).toContain("vector index is not ready");
+      expect(count(raw, "ai_usage")).toBe(0);
+    } finally {
+      close();
+    }
+  });
 });
 
 describe("snag page", () => {

@@ -26,6 +26,7 @@ interface AccessJwk extends JsonWebKey {
 interface CertCache {
   keys: AccessJwk[];
   expires: number;
+  lastRefresh: number;
 }
 
 export interface AccessVerifyOptions {
@@ -36,6 +37,7 @@ export interface AccessVerifyOptions {
 }
 
 const CERT_TTL_MS = 10 * 60 * 1000;
+const CERT_REFRESH_COOLDOWN_MS = 60 * 1000;
 const certs = new Map<string, CertCache>();
 
 /** True when both optional plain vars are set, so the JWT should be checked. */
@@ -61,10 +63,12 @@ export async function readAccessUser(
   if (!token || !email) return null;
 
   const team = normalizeIssuer(env.ACCESS_TEAM_DOMAIN);
+  let authenticatedEmail = email;
   if (jwtVerificationEnabled(env.ACCESS_TEAM_DOMAIN, env.ACCESS_AUD)) {
     try {
       const verified = await verifyAccessJwt(token, team ?? "", env.ACCESS_AUD ?? "", options);
-      if (verified === null) return null;
+      if (!verified) return null;
+      authenticatedEmail = verified;
     } catch (error) {
       console.error(JSON.stringify({
         event: "access_verify_failed",
@@ -75,7 +79,7 @@ export async function readAccessUser(
   }
 
   return {
-    email,
+    email: authenticatedEmail,
     logoutUrl: team ? `${team}/cdn-cgi/access/logout` : null,
   };
 }
@@ -176,10 +180,13 @@ async function loadCerts(
   force: boolean,
 ): Promise<AccessJwk[]> {
   if (fetchCerts) return fetchCerts(`${issuer}/cdn-cgi/access/certs`);
+  const now = Date.now();
   const cached = certs.get(issuer);
-  if (!force && cached && cached.expires > Date.now()) return cached.keys;
+  if (cached && (!force ? cached.expires > now : now - cached.lastRefresh < CERT_REFRESH_COOLDOWN_MS)) {
+    return cached.keys;
+  }
   const keys = await fetchJwks(`${issuer}/cdn-cgi/access/certs`);
-  certs.set(issuer, { keys, expires: Date.now() + CERT_TTL_MS });
+  certs.set(issuer, { keys, expires: now + CERT_TTL_MS, lastRefresh: now });
   return keys;
 }
 

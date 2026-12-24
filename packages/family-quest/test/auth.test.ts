@@ -75,6 +75,24 @@ describe("optional JWT verification", () => {
     })).toBeNull();
   });
 
+  it("uses the verified JWT email claim instead of a spoofed header and rejects empty claims", async () => {
+    const good = await signAccessToken({ email: "verified@example.com" });
+    const env = { ACCESS_TEAM_DOMAIN: TEAM, ACCESS_AUD: AUDIENCE };
+    const user = await readAccessUser(
+      requestWith(good.token, "spoofed@example.com"),
+      env,
+      { fetchCerts: good.fetchCerts, now: NOW },
+    );
+    expect(user?.email).toBe("verified@example.com");
+
+    const nameless = await signAccessToken({ email: "" });
+    expect(await readAccessUser(
+      requestWith(nameless.token, "spoofed@example.com"),
+      env,
+      { fetchCerts: nameless.fetchCerts, now: NOW },
+    )).toBeNull();
+  });
+
   it("does not throw when the certs endpoint fails", async () => {
     const { token } = await signAccessToken({ email: "thon.becker@gmail.com" });
     const user = await readAccessUser(requestWith(token, "thon.becker@gmail.com"), {

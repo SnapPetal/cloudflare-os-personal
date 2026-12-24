@@ -20,7 +20,7 @@ on:
 
 jobs:
   code:
-    uses: SnapPetal/agent-workflows/.github/workflows/agent-code-reusable.yml@main
+    uses: SnapPetal/agent-workflows/.github/workflows/agent-code-reusable.yml@ed1add6e86655cdecacf494c7b27af8e88607bd5 # main
     permissions:
       contents: write
       pull-requests: write

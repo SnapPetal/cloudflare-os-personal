@@ -109,6 +109,11 @@
     "baseUrl": "https://app.thonbecker.biz"
   },
 
+  // Cloudflare Access application AUD for quest.thonbecker.biz so the Worker verifies Access JWTs.
+  "familyQuest": {
+    "accessAudience": "766e44caeafd6b536cb2e6a182f7e547cdff0b6cc011977936dd74203aab328a"
+  },
+
   // Displayed to agents when the example custom integration is enabled in /admin.
   // Reference: docs/customization.md#custom-gatekeepers
   "customGatekeeper": {

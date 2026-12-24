@@ -102,7 +102,7 @@ Family Quest has its own self-hosted Access application. It is not the `os.thonb
 
 The Worker treats a visit as signed in when both `Cf-Access-Jwt-Assertion` and `Cf-Access-Authenticated-User-Email` are present. The nav shows that email. A visit without those headers gets a "Sign in through Cloudflare Access" page (HTTP 401), not an error.
 
-JWT verification is optional. Set both plain vars `ACCESS_TEAM_DOMAIN` to the team domain above and `ACCESS_AUD` to the audience above, and the Worker checks the JWT against `https://withered-dream-fb5a.cloudflareaccess.com/cdn-cgi/access/certs`. Leave them unset to trust the two Access headers. A failed check shows the sign-in page. Neither var is a secret, and the Deploy workflow does not set them.
+JWT verification is enabled in production: `deployment.jsonc` configures `familyQuest.accessAudience` alongside `access.issuer`, and `scripts/deploy.ts` emits `ACCESS_TEAM_DOMAIN` and `ACCESS_AUD` so the Worker checks the JWT against `https://withered-dream-fb5a.cloudflareaccess.com/cdn-cgi/access/certs` and uses the verified `email` claim. For local development without those vars, the Worker accepts the two Access headers. A failed check shows the sign-in page. Neither var is a secret.
 
 Wrangler creates the DNS and TLS custom domain on deploy when the `thonbecker.biz` zone is in the same Cloudflare account. The Access application stays a dashboard edit.
 

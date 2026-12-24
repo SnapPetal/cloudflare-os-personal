@@ -799,22 +799,23 @@ async function tableContext(env: Env, levels: number[], action: string, gentle: 
 }
 
 async function retrieveLore(env: Env, query: string): Promise<string> {
-  try {
-    const [vector] = await embedTexts(binding(env), env.EMBED_MODEL, [query.slice(0, 1000)]);
-    if (vector) {
-      if (!env.LORE) throw new Error("Vectorize index is not bound.");
-      const matches = await env.LORE.query(vector, { topK: 4, returnMetadata: "none" });
-      const ids = matches.matches.map((match) => match.id).filter((id) => id.length > 0);
-      const order = new Map(ids.map((id, index) => [id, index]));
-      const rows = (await chunksByIds(env.DB, ids)).toSorted(
-        (left, right) => (order.get(left.id) ?? 0) - (order.get(right.id) ?? 0),
-      );
-      if (rows.length > 0) {
-        return libraryPrompt(rows.map((row) => ({ id: row.id, title: row.title, body: row.body, source: row.source })));
+  if (env.LORE) {
+    try {
+      const [vector] = await embedTexts(binding(env), env.EMBED_MODEL, [query.slice(0, 1000)]);
+      if (vector) {
+        const matches = await env.LORE.query(vector, { topK: 4, returnMetadata: "none" });
+        const ids = matches.matches.map((match) => match.id).filter((id) => id.length > 0);
+        const order = new Map(ids.map((id, index) => [id, index]));
+        const rows = (await chunksByIds(env.DB, ids)).toSorted(
+          (left, right) => (order.get(left.id) ?? 0) - (order.get(right.id) ?? 0),
+        );
+        if (rows.length > 0) {
+          return libraryPrompt(rows.map((row) => ({ id: row.id, title: row.title, body: row.body, source: row.source })));
+        }
       }
+    } catch (error) {
+      console.error(JSON.stringify({ event: "lore_vector_failed", error: errorText(error) }));
     }
-  } catch (error) {
-    console.error(JSON.stringify({ event: "lore_vector_failed", error: errorText(error) }));
   }
   const words = query.toLowerCase().split(/[^a-z0-9]+/).filter((word) => word.length > 2);
   const rows = await searchLoreText(env.DB, words);
@@ -901,7 +902,7 @@ async function saveNote(request: Request, env: Env, viewer: Viewer): Promise<Res
     await env.NOTES.put(key, body, { httpMetadata: { contentType: "text/markdown; charset=utf-8" } });
   } catch (error) {
     console.error(JSON.stringify({ event: "note_store_failed", error: errorText(error) }));
-    return showLibraryMessage(env, viewer, "The note could not be stored. Create the R2 bucket named in wrangler.toml, then try again.", null);
+    return showLibraryMessage(env, viewer, "The note could not be stored. Create the R2 bucket named in wrangler.jsonc, then try again.", null);
   }
   await insertNote(env.DB, { id, title, r2_key: key, bytes: new TextEncoder().encode(body).length, created_at: new Date().toISOString() }, chunks);
   return showLibraryMessage(env, viewer, null, "Note saved. Index the library when you want the Dungeon Master to search it by meaning.");
@@ -925,12 +926,19 @@ async function removeNote(request: Request, env: Env, id: string, viewer: Viewer
 async function indexLibrary(request: Request, env: Env, viewer: Viewer): Promise<Response> {
   const form = await requireForm(request, viewer);
   if (form instanceof Response) return form;
+  if (!env.LORE) {
+    return showLibraryMessage(
+      env,
+      viewer,
+      "The vector index is not ready. Create it with the wrangler vectorize command in the README, then try again. Text search still works.",
+      null,
+    );
+  }
   const pending = await nextUnindexedChunks(env.DB, 32);
   if (pending.length === 0) return showLibraryMessage(env, viewer, null, "Every snippet is already in the vector index.");
   const spend = await consumeDailyCap(env.DB, utcDay(new Date()), readCap(env.AI_DAILY_CAP));
   if (!spend.allowed) return showLibraryMessage(env, viewer, capMessage(spend.cap), null);
   try {
-    if (!env.LORE) throw new Error("Vectorize index is not bound.");
     const vectors = await embedTexts(binding(env), env.EMBED_MODEL, pending.map((chunk) => `${chunk.title}\n${chunk.body}`.slice(0, 1400)));
     await env.LORE.upsert(
       pending.map((chunk, index) => ({

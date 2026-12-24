@@ -136,6 +136,10 @@ export interface DeploymentConfig {
   personalWeb: {
     baseUrl: string;
   };
+  /** Optional Cloudflare Access audience tag for Family Quest's own Access application. */
+  familyQuest?: {
+    accessAudience?: string | null;
+  };
   observability: DeploymentObservabilityConfig;
 }
 
