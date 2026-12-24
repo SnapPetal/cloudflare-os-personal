@@ -129,7 +129,9 @@ export interface DeploymentConfig {
   resources: {
     blueprintsKvNamespaceId: string | null;
     avatarsKvNamespaceId: string | null;
+    urlIdsKvNamespaceId: string | null;
     blueprintContentBucket: string | null;
+    feedbackImagesBucket: string | null;
   };
   s3vExplorer: { region: string; vectorBucketName: string };
   /** PersonalWeb origin for the private Workshop booking admin proxy. */

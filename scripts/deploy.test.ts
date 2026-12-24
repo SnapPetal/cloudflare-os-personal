@@ -67,7 +67,9 @@ const validConfig: DeploymentConfig = {
   resources: {
     blueprintsKvNamespaceId: "blueprints-kv-id",
     avatarsKvNamespaceId: "avatars-kv-id",
+    urlIdsKvNamespaceId: "url-ids-kv-id",
     blueprintContentBucket: "cloudflare-os-blueprints",
+    feedbackImagesBucket: "cloudflare-os-feedback-images",
   },
   observability: {
     enabled: true,
@@ -265,8 +267,10 @@ test("generates Access-mode Workshop, Context, and custom Gatekeeper configs", a
   assert.deepEqual(generated.workshop.kv_namespaces, [
     { binding: "BLUEPRINTS", id: "blueprints-kv-id" },
     { binding: "AVATARS", id: "avatars-kv-id" },
+    { binding: "URL_IDS", id: "url-ids-kv-id" },
   ]);
   assert.equal(generated.workshop.r2_buckets![0].bucket_name, "cloudflare-os-blueprints");
+  assert.equal(generated.workshop.r2_buckets![1].bucket_name, "cloudflare-os-feedback-images");
   assert.equal(generated.context.name, "acme-cloudflare-os-context");
   assert.equal(generated.context.kv_namespaces![0].id, "context-kv-id");
   assert.deepEqual(generated.context.artifacts, [{
@@ -588,7 +592,9 @@ test("generates binding-only storage for automatic provisioning", async () => {
     c.resources = {
       blueprintsKvNamespaceId: null,
       avatarsKvNamespaceId: null,
+      urlIdsKvNamespaceId: null,
       blueprintContentBucket: null,
+      feedbackImagesBucket: null,
     };
   });
 
@@ -597,8 +603,12 @@ test("generates binding-only storage for automatic provisioning", async () => {
   assert.deepEqual(generated.workshop.kv_namespaces, [
     { binding: "BLUEPRINTS" },
     { binding: "AVATARS" },
+    { binding: "URL_IDS" },
   ]);
-  assert.deepEqual(generated.workshop.r2_buckets, [{ binding: "BLUEPRINT_CONTENT" }]);
+  assert.deepEqual(generated.workshop.r2_buckets, [
+    { binding: "BLUEPRINT_CONTENT" },
+    { binding: "FEEDBACK_IMAGES" },
+  ]);
   assert.deepEqual(generated.context.kv_namespaces, [{ binding: "CONTEXT_COLLECTIONS" }]);
 });
 

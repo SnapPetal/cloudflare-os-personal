@@ -98,7 +98,9 @@ const resourcePaths = [
   "context.kvNamespaceId",
   "resources.blueprintsKvNamespaceId",
   "resources.avatarsKvNamespaceId",
+  "resources.urlIdsKvNamespaceId",
   "resources.blueprintContentBucket",
+  "resources.feedbackImagesBucket",
 ];
 
 function valueAt(object: DeploymentConfig, path: string): unknown {
@@ -601,10 +603,14 @@ export function generateConfigs(config: DeploymentConfig, bases: BaseConfigs): G
       ? { id: config.resources.blueprintsKvNamespaceId } : {}) },
     { binding: "AVATARS", ...(config.resources.avatarsKvNamespaceId
       ? { id: config.resources.avatarsKvNamespaceId } : {}) },
+    { binding: "URL_IDS", ...(config.resources.urlIdsKvNamespaceId
+      ? { id: config.resources.urlIdsKvNamespaceId } : {}) },
   ];
   workshop.r2_buckets = [
     { binding: "BLUEPRINT_CONTENT", ...(config.resources.blueprintContentBucket
       ? { bucket_name: config.resources.blueprintContentBucket } : {}) },
+    { binding: "FEEDBACK_IMAGES", ...(config.resources.feedbackImagesBucket
+      ? { bucket_name: config.resources.feedbackImagesBucket } : {}) },
   ];
   // The router serves the frontend, and it is the only Worker with a public route.
   delete workshop.assets;
